@@ -1,0 +1,152 @@
+<?php  
+
+include 'components/connect.php';
+
+if(isset($_COOKIE['user_id'])){
+   $user_id = $_COOKIE['user_id'];
+}else{
+   $user_id = '';
+   header('location:login.php');
+}
+
+if(isset($_POST['delete'])){
+
+   $delete_id = $_POST['property_id'];
+   $delete_id = filter_var($delete_id, FILTER_SANITIZE_STRING);
+
+   $verify_delete = $conn->prepare("SELECT * FROM `property` WHERE id = ?");
+   $verify_delete->execute([$delete_id]);
+
+   if($verify_delete->rowCount() > 0){
+      $select_images = $conn->prepare("SELECT * FROM `property` WHERE id = ?");
+      $select_images->execute([$delete_id]);
+      while($fetch_images = $select_images->fetch(PDO::FETCH_ASSOC)){
+         $image_01 = $fetch_images['image_01'];
+         $image_02 = $fetch_images['image_02'];
+         $image_03 = $fetch_images['image_03'];
+         $image_04 = $fetch_images['image_04'];
+         $image_05 = $fetch_images['image_05'];
+         unlink('uploaded_files/'.$image_01);
+         if(!empty($image_02)){
+            unlink('uploaded_files/'.$image_02);
+         }
+         if(!empty($image_03)){
+            unlink('uploaded_files/'.$image_03);
+         }
+         if(!empty($image_04)){
+            unlink('uploaded_files/'.$image_04);
+         }
+         if(!empty($image_05)){
+            unlink('uploaded_files/'.$image_05);
+         }
+      }
+      $delete_saved = $conn->prepare("DELETE FROM `saved` WHERE property_id = ?");
+      $delete_saved->execute([$delete_id]);
+      $delete_requests = $conn->prepare("DELETE FROM `requests` WHERE property_id = ?");
+      $delete_requests->execute([$delete_id]);
+      $delete_listing = $conn->prepare("DELETE FROM `property` WHERE id = ?");
+      $delete_listing->execute([$delete_id]);
+      $success_msg[] = 'Annonce supprimée avec succès !';
+   }else{
+      $warning_msg[] = 'Annonce déjà supprimée !';
+   }
+
+}
+
+?>
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+   <meta charset="UTF-8">
+   <meta http-equiv="X-UA-Compatible" content="IE=edge">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>Mes annonces</title>
+
+   <!-- Lien CDN Font Awesome -->
+   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.0/css/all.min.css">
+
+   <!-- Lien du fichier CSS personnalisé -->
+   <link rel="stylesheet" href="css/style.css">
+
+</head>
+<body>
+   
+<?php include 'components/user_header.php'; ?>
+
+<section class="my-listings">
+
+   <h1 class="heading">Mes annonces</h1>
+
+   <div class="box-container">
+
+   <?php
+      $total_images = 0;
+      $select_properties = $conn->prepare("SELECT * FROM `property` WHERE user_id = ? ORDER BY date DESC");
+      $select_properties->execute([$user_id]);
+      if($select_properties->rowCount() > 0){
+         while($fetch_property = $select_properties->fetch(PDO::FETCH_ASSOC)){
+
+         $property_id = $fetch_property['id'];
+
+         if(!empty($fetch_property['image_02'])){
+            $image_coutn_02 = 1;
+         }else{
+            $image_coutn_02 = 0;
+         }
+         if(!empty($fetch_property['image_03'])){
+            $image_coutn_03 = 1;
+         }else{
+            $image_coutn_03 = 0;
+         }
+         if(!empty($fetch_property['image_04'])){
+            $image_coutn_04 = 1;
+         }else{
+            $image_coutn_04 = 0;
+         }
+         if(!empty($fetch_property['image_05'])){
+            $image_coutn_05 = 1;
+         }else{
+            $image_coutn_05 = 0;
+         }
+
+         $total_images = (1 + $image_coutn_02 + $image_coutn_03 + $image_coutn_04 + $image_coutn_05);
+
+   ?>
+   <form accept="" method="POST" class="box">
+      <input type="hidden" name="property_id" value="<?= $property_id; ?>">
+      <div class="thumb">
+         <p><i class="far fa-image"></i><span><?= $total_images; ?></span></p> 
+         <img src="uploaded_files/<?= $fetch_property['image_01']; ?>" alt="">
+      </div>
+      <div class="price"><i class="fas fa-dollar-sign"></i><span><?= $fetch_property['price']; ?> FCFA</span></div>
+      <h3 class="name"><?= $fetch_property['property_name']; ?></h3>
+      <p class="location"><i class="fas fa-map-marker-alt"></i><span><?= $fetch_property['address']; ?></span></p>
+      <div class="flex-btn">
+         <a href="update_property.php?get_id=<?= $property_id; ?>" class="btn">Modifier</a>
+         <input type="submit" name="delete" value="Supprimer" class="btn" onclick="return confirm('Voulez-vous vraiment supprimer cette annonce ?');">
+      </div>
+      <a href="view_property.php?get_id=<?= $property_id; ?>" class="btn">Voir le bien</a>
+   </form>
+   <?php
+         }
+      }else{
+         echo '<p class="empty">Aucune annonce ajoutée pour le moment ! <a href="post_property.php" style="margin-top:1.5rem;" class="btn">Ajouter une nouvelle</a></p>';
+      }
+      ?>
+
+   </div>
+
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sweetalert/2.1.2/sweetalert.min.js"></script>
+
+<?php include 'components/footer.php'; ?>
+
+<!-- Lien du fichier JS personnalisé -->
+<script src="js/script.js"></script>
+
+<?php include 'components/message.php'; ?>
+
+</body>
+</html>
